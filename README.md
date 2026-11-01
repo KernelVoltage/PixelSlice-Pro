@@ -1,43 +1,27 @@
-<div align="center">
+# PixelSlice Pro 🎮
 
-  # ⚡ PixelSlice Pro
-  ### **100% Free, Browser-Based Sprite Sheet Cutter, Polygon Lasso Cropper & Animation Previewer**
+> Free, open-source browser-based sprite sheet cutter, transparent PNG slicer, polygon lasso cropper, and 2D animation previewer built with Vanilla JS. 100% private with zero server uploads!
 
-  <p>
-    <a href="https://pixelslicepro.com/"><img src="https://img.shields.io/badge/Live-Demo-3b82f6?style=for-the-badge&logo=vercel&logoColor=white" alt="Live Demo"></a>
-    <a href="https://github.com/KernelVoltage/PixelSlice-Pro"><img src="https://img.shields.io/badge/GitHub-Repository-181717?style=for-the-badge&logo=github&logoColor=white" alt="GitHub"></a>
-    <img src="https://img.shields.io/badge/License-MIT-green?style=for-the-badge" alt="License">
-    <img src="https://img.shields.io/badge/Privacy-100%25_Local-blueviolet?style=for-the-badge&logo=shield&logoColor=white" alt="Privacy">
-  </p>
-
-  <p><em>Built with vanilla JavaScript & HTML5 Canvas. Zero server uploads, zero logins, and zero ads.</em></p>
-
-</div>
+🔗 **Live Website:** [pixelslicepro.vercel.app](https://pixelslicepro.vercel.app)
 
 ---
 
-## 🚀 Overview
-**PixelSlice Pro** is a high-performance web utility built for 2D game developers and digital artists. Extract frames from texture atlases instantly right inside your browser for Godot, Unity, or custom engines.
-
----
-
-## ✨ Key Features
-* 🤖 **Auto-Slicer:** Detects sprite bounds with adjustable parameters.
-* ✂️ **Manual Cropping:** Box crop, Polygon Lasso, and Freehand Pen masks.
-* 🎬 **Animation Previewer:** Test frame sequences with adjustable FPS.
-* 📦 **ZIP Export:** Clean flat `.zip` download using JSZip with EXIF metadata stripped.
-* 🔒 **100% Privacy:** Local browser processing with zero server uploads.
-
----
+## ✨ Features
+* **Auto Transparent Slicing:** Automatically detects and slices individual sprites from transparent PNG or WebP sprite sheets.
+* **Polygon & Box Cropping:** Easily crop sprites using 8-handle boxes or custom polygon lasso tools.
+* **Live Animation Previewer:** Test extracted sprite sequences instantly with custom FPS controls.
+* **Fast Batch Auto-Naming:** Quickly rename and organize asset sequences before exporting.
+* **EXIF Metadata Stripping:** Automatically cleans and strips metadata locally for complete privacy.
+* **100% Local & Free:** No sign-up, no login, zero ads, and zero server uploads.
 
 ## 🚀 Quick Start
-1. Clone the repo: `git clone https://github.com/KernelVoltage/PixelSlice-Pro.git`
-2. Open `index.html` in any modern web browser.
+Just visit the live tool in any modern web browser: **[PixelSlice Pro Live App](https://pixelslicepro.vercel.app)**
 
----
-
-## 👨🏼‍💻 Author
-Developed with ❤️ by **KernelVoltage** ([@KernelVoltage](https://github.com/KernelVoltage)).
+## 🛠️ Built With
+* Vanilla JavaScript (ES6+)
+* HTML5 Canvas API
+* Tailwind CSS
+* JSZip (for local flat ZIP exports)
 
 ## 📄 License
-Distributed under the **MIT License**.
+Distributed under the MIT License. Developed by **KernelVoltage**.
