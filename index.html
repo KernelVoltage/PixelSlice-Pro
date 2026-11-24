@@ -11,51 +11,47 @@
   <!-- Mobile viewport optimizations for smooth touch interaction and cross-device responsiveness -->
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
 
-  <!-- Keyword-rich, primary browser title optimized for search engine ranking -->
+  <!-- Primary browser title optimized for search engine ranking -->
   <title>PixelSlice Pro | Free Auto Transparent PNG Sprite Sheet Cutter & Animation Previewer</title>
 
-  <!-- Essential Search Engine Optimization Meta Tags -->
-  <meta name="description" content="PixelSlice Pro is a 100% free, open-source, lightweight browser-based sprite sheet cutter and animation previewer for game developers. Automatically slice transparent PNG images, preview animations, auto-rename files fast, and strip EXIF metadata locally. No sign-up, no login, zero ads, unlimited usage, and source code available on GitHub. Developed by KernelVoltage.">
-  <meta name="keywords" content="sprite sheet cutter, transparent PNG slicer, automatic sprite slicer, free game dev tools, animation previewer, strip EXIF metadata, fast sprite renaming, texture atlas extractor, local browser sprite tool, open source sprite cutter, Godot tools, Unity sprite tools, KernelVoltage, pixelslice pro, 2d game development">
+  <!-- Essential Search Engine Optimization Meta Tags (removed outdated meta keywords tag) -->
+  <meta name="description" content="PixelSlice Pro is a 100% free, open-source, lightweight browser-based sprite sheet cutter and animation previewer for game developers. Automatically slice transparent PNG images, preview animations, auto-rename files fast, and strip EXIF metadata locally. No sign-up, no login, zero ads, and source code available on GitHub.">
   <meta name="author" content="KernelVoltage">
   <meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1">
   <meta name="application-name" content="PixelSlice Pro">
   <meta name="theme-color" content="#2563eb">
 
-  <!-- Canonical URL to prevent duplicate content indexing issues -->
-  <link rel="canonical" href="https://pixelslicepro.com/">
+  <!-- Canonical URL fixed to live Vercel deployment -->
+  <link rel="canonical" href="https://pixelslicepro.vercel.app/">
 
-  <!-- Open Graph (OG) Meta Tags for Social Media Sharing, Discord, and Developer Forums -->
+  <!-- Open Graph (OG) Meta Tags aligned to live URL (removed broken /og-image.png reference) -->
   <meta property="og:type" content="website">
   <meta property="og:site_name" content="PixelSlice Pro">
   <meta property="og:locale" content="en_US">
-  <meta property="og:url" content="https://pixelslicepro.com/">
+  <meta property="og:url" content="https://pixelslicepro.vercel.app/">
   <meta property="og:title" content="PixelSlice Pro | Free Auto Transparent PNG Sprite Sheet Cutter & Animation Previewer">
-  <meta property="og:description" content="Free open-source browser utility for game developers to automatically slice transparent PNG sprite sheets, auto-rename assets fast, preview sprite animations, and strip EXIF data. Unlimited, local, no ads, no login required. Developed by KernelVoltage.">
-  <meta property="og:image" content="https://pixelslicepro.com/og-image.png">
-  <meta property="og:image:width" content="1200">
-  <meta property="og:image:height" content="630">
+  <meta property="og:description" content="Free open-source browser utility for game developers to automatically slice transparent PNG sprite sheets, auto-rename assets fast, preview sprite animations, and strip EXIF data. 100% local, zero ads, no login required.">
 
-  <!-- Twitter Card Meta Tags for Enhanced Link Previews -->
-  <meta name="twitter:card" content="summary_large_image">
+  <!-- Twitter Card Meta Tags aligned to live URL (switched to summary card without broken /twitter-card.png) -->
+  <meta name="twitter:card" content="summary">
   <meta name="twitter:site" content="@KernelVoltage">
   <meta name="twitter:creator" content="@KernelVoltage">
-  <meta name="twitter:url" content="https://pixelslicepro.com/">
+  <meta name="twitter:url" content="https://pixelslicepro.vercel.app/">
   <meta name="twitter:title" content="PixelSlice Pro | Free Auto Transparent PNG Sprite Sheet Cutter">
-  <meta name="twitter:description" content="Free open-source web app for game developers. Auto-slice transparent PNG sprite sheets, fast auto-naming, live animation previewing, and EXIF metadata stripping. 100% free, lightweight, zero ads, no login needed. Developed by KernelVoltage.">
-  <meta name="twitter:image" content="https://pixelslicepro.com/twitter-card.png">
+  <meta name="twitter:description" content="Free open-source web app for game developers. Auto-slice transparent PNG sprite sheets, fast auto-naming, live animation previewing, and EXIF metadata stripping. 100% free, lightweight, zero ads, no login needed.">
 
-  <!-- JSON-LD Structured Data for AI Chatbots (ChatGPT/Gemini) & Search Engine Indexing -->
+  <!-- JSON-LD Structured Data for Search Engines & AI Indexing (fixed @id and url to live Vercel URL) -->
   <script type="application/ld+json">
   {
     "@context": "https://schema.org",
     "@type": "SoftwareApplication",
+    "@id": "https://pixelslicepro.vercel.app/",
     "name": "PixelSlice Pro",
     "operatingSystem": "All",
     "applicationCategory": "DeveloperApplication",
-    "browser": "Requires JavaScript. Requires HTML5 canvas.",
+    "browserRequirements": "Requires JavaScript. Requires HTML5 canvas.",
     "description": "Free, lightweight, open-source browser-based sprite sheet cutter and animation previewer for game developers. Features automatic transparent PNG slicing, fast file naming, EXIF metadata stripping, 8-handle box cropping, polygon lasso selection, and live animation playback with 100% client-side privacy, no login, and zero ads.",
-    "url": "https://pixelslicepro.com/",
+    "url": "https://pixelslicepro.vercel.app/",
     "isAccessibleForFree": true,
     "license": "https://github.com/KernelVoltage/PixelSlice-Pro",
     "codeRepository": "https://github.com/KernelVoltage/PixelSlice-Pro",
@@ -84,16 +80,33 @@
   <!-- Inline Vector SVG Favicon -->
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%232563eb' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'><rect x='3' y='3' width='18' height='18' rx='3' stroke-dasharray='4 2'/><path d='M9 3v18M15 3v18M3 9h18M3 15h18' stroke-width='1.5'/><path d='M12 8l4 4-4 4' stroke-width='2'/></svg>">
 
+  <!-- Safe guarded theme initialization before rendering -->
+  <script>
+    (() => {
+      try {
+        const savedTheme = localStorage.getItem('theme');
+        if (savedTheme === 'dark') {
+          document.documentElement.classList.remove('light');
+          document.documentElement.classList.add('dark');
+        } else if (savedTheme === 'light') {
+          document.documentElement.classList.remove('dark');
+          document.documentElement.classList.add('light');
+        }
+      } catch (e) {}
+    })();
+  </script>
+
   <!-- Tailwind CSS CDN for modern utility-first layout styling -->
   <script src="https://cdn.tailwindcss.com"></script>
   <!-- JSZip library CDN for creating in-memory flat ZIP exports -->
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+  <script defer src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
 
   <!-- Google Fonts performance preconnects -->
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <!-- Load Inter font family for typography -->
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <!-- Load Inter font family non-blockingly with noscript fallback -->
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
+  <noscript><link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet"></noscript>
 
   <!-- Tailwind CSS Configuration script enabling class-based dark mode and custom brand palette -->
   <script>
@@ -446,6 +459,6 @@
   </footer>
 
   <!-- Script link pointing to core application logic file -->
-  <script src="script.js"></script>
+  <script defer src="script.js"></script>
 </body>
 </html>
