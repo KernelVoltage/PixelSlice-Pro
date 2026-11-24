@@ -106,12 +106,39 @@ document.addEventListener('DOMContentLoaded', () => {
   let currentBox = null;
   let activeHandle = null;
 
-  // Manual tool path arrays and history stacks for undo/redo
+  // Manual tool path arrays, polygon preview state, and history stacks for undo/redo
   let polygonPoints = [];
   let freehandStrokes = [];
   let currentFreehand = [];
   let undoStack = [];
   let redoStack = [];
+  let pointerPos = null;
+  let lastTouchTime = 0;
+  let lastPolygonTapTime = 0;
+  let lastPolygonTapPos = null;
+
+  // Floating "Close Polygon" trigger button (injected cleanly without altering existing HTML IDs)
+  let btnClosePolygon = null;
+  if (canvasWrapper) {
+    if (getComputedStyle(canvasWrapper).position === 'static') {
+      canvasWrapper.style.position = 'relative';
+    }
+    btnClosePolygon = document.createElement('button');
+    btnClosePolygon.type = 'button';
+    btnClosePolygon.textContent = 'Close Polygon';
+    btnClosePolygon.style.cssText = 'position:absolute;bottom:14px;left:50%;transform:translateX(-50%);z-index:30;display:none;padding:6px 14px;border-radius:9999px;background:#10B981;color:#FFFFFF;font-size:12px;font-weight:700;box-shadow:0 4px 12px rgba(16,185,129,0.35);border:2px solid #FFFFFF;cursor:pointer;';
+    btnClosePolygon.addEventListener('click', (e) => {
+      e.stopPropagation();
+      finishPolygon();
+    });
+    canvasWrapper.appendChild(btnClosePolygon);
+  }
+
+  function updateClosePolygonButton() {
+    if (!btnClosePolygon) return;
+    const shouldShow = currentMainMode === 'manual' && manualSubTool === 'polygon' && !currentBox && polygonPoints.length >= 3;
+    btnClosePolygon.style.display = shouldShow ? 'inline-flex' : 'none';
+  }
 
   // Animation previewer state variables
   let isPlayingAnim = false;
@@ -155,6 +182,8 @@ document.addEventListener('DOMContentLoaded', () => {
       currentBox = null;
       polygonPoints = [];
       freehandStrokes = [];
+      pointerPos = null;
+      updateClosePolygonButton();
       stopAnimation();
       triggerSlicerUpdate();
     } else {
@@ -166,6 +195,7 @@ document.addEventListener('DOMContentLoaded', () => {
       currentBox = null;
       polygonPoints = [];
       freehandStrokes = [];
+      pointerPos = null;
       if (cropConfirmCard) cropConfirmCard.classList.add('hidden');
       setManualSubTool('box');
       stopAnimation();
@@ -188,9 +218,11 @@ document.addEventListener('DOMContentLoaded', () => {
     currentBox = null;
     polygonPoints = [];
     freehandStrokes = [];
+    pointerPos = null;
     undoStack = [];
     redoStack = [];
     updateUndoRedoButtons();
+    updateClosePolygonButton();
     if (cropConfirmCard) cropConfirmCard.classList.add('hidden');
     redrawCanvas();
   }
@@ -234,7 +266,8 @@ document.addEventListener('DOMContentLoaded', () => {
       polygonPoints = state.polygonPoints;
       freehandStrokes = state.freehandStrokes;
       updateUndoRedoButtons();
-      if (!currentBox && polygonPoints.length < 3 && freehandStrokes.length === 0 && cropConfirmCard) {
+      updateClosePolygonButton();
+      if (!currentBox && cropConfirmCard) {
         cropConfirmCard.classList.add('hidden');
       }
       redrawCanvas();
@@ -255,39 +288,77 @@ document.addEventListener('DOMContentLoaded', () => {
       polygonPoints = state.polygonPoints;
       freehandStrokes = state.freehandStrokes;
       updateUndoRedoButtons();
+      updateClosePolygonButton();
+      if (currentBox && cropConfirmCard) {
+        cropConfirmCard.classList.remove('hidden');
+        cropConfirmCard.classList.add('flex');
+      }
       redrawCanvas();
     });
   }
 
   // Map client mouse or touch coordinates to exact canvas coordinate space
   function getCanvasCoordinates(e) {
-    const clientX = e.touches ? e.touches[0].clientX : e.clientX;
-    const clientY = e.touches ? e.touches[0].clientY : e.clientY;
+    const touch = (e.touches && e.touches.length > 0)
+      ? e.touches[0]
+      : (e.changedTouches && e.changedTouches.length > 0 ? e.changedTouches[0] : null);
+    const clientX = touch ? touch.clientX : e.clientX;
+    const clientY = touch ? touch.clientY : e.clientY;
     const rect = canvas.getBoundingClientRect();
-    const scaleX = canvas.width / rect.width;
-    const scaleY = canvas.height / rect.height;
+    const scaleX = rect.width ? (canvas.width / rect.width) : 1;
+    const scaleY = rect.height ? (canvas.height / rect.height) : 1;
     return {
-      x: (clientX - rect.left) * scaleX,
-      y: (clientY - rect.top) * scaleY
+      x: Math.max(0, Math.min(canvas.width, (clientX - rect.left) * scaleX)),
+      y: Math.max(0, Math.min(canvas.height, (clientY - rect.top) * scaleY))
     };
   }
 
-  // Handle polygon point additions and auto-closing logic upon clicking near the start vertex
+  // Calculate dynamic start-vertex snap radius (~30 screen pixels scaled to canvas space)
+  function getPolygonSnapRadius() {
+    if (!canvas) return 30;
+    const rect = canvas.getBoundingClientRect();
+    if (!rect.width) return 30;
+    return 30 * (canvas.width / rect.width);
+  }
+
+  // Handle polygon point additions, double-tap fallback, and auto-closing logic
   function handleCanvasClick(e) {
     if (currentMainMode !== 'manual' || manualSubTool !== 'polygon' || !currentImage) return;
+    if (currentBox) return; // Polygon already closed awaiting Confirm or Cancel
+
     const pos = getCanvasCoordinates(e);
+    const snapRadius = getPolygonSnapRadius();
 
     if (polygonPoints.length >= 3) {
       const first = polygonPoints[0];
       const dist = Math.hypot(pos.x - first.x, pos.y - first.y);
-      if (dist <= 15) {
+      if (dist <= snapRadius) {
         finishPolygon();
         return;
       }
+
+      // Double-tap / rapid-double-click fallback to close polygon
+      const now = Date.now();
+      if (lastPolygonTapPos && (now - lastPolygonTapTime) < 350) {
+        const tapDist = Math.hypot(pos.x - lastPolygonTapPos.x, pos.y - lastPolygonTapPos.y);
+        if (tapDist <= snapRadius) {
+          lastPolygonTapTime = 0;
+          lastPolygonTapPos = null;
+          finishPolygon();
+          return;
+        }
+      }
+      lastPolygonTapTime = now;
+      lastPolygonTapPos = { x: pos.x, y: pos.y };
+    } else {
+      lastPolygonTapTime = Date.now();
+      lastPolygonTapPos = { x: pos.x, y: pos.y };
     }
 
     pushUndoState();
     polygonPoints.push({ x: pos.x, y: pos.y });
+    pointerPos = pos;
+    updateClosePolygonButton();
     redrawCanvas();
   }
 
@@ -302,7 +373,10 @@ document.addEventListener('DOMContentLoaded', () => {
     let h = maxY - minY;
 
     if (w > 4 && h > 4) {
+      pushUndoState();
       currentBox = { x: minX, y: minY, w, h };
+      pointerPos = null;
+      updateClosePolygonButton();
       if (cropDimensionsText) cropDimensionsText.textContent = `Polygon Selection: ${Math.round(w)}×${Math.round(h)} px`;
       if (cropConfirmCard) {
         cropConfirmCard.classList.remove('hidden');
@@ -315,6 +389,14 @@ document.addEventListener('DOMContentLoaded', () => {
   // Handle pointer down / touch start on canvas workspace
   function handleStart(e) {
     if (currentMainMode !== 'manual' || !currentImage) return;
+
+    // Prevent synthetic mousedown from firing after touchstart on mobile devices
+    if (e.type === 'touchstart') {
+      lastTouchTime = Date.now();
+      e.preventDefault();
+    } else if (e.type === 'mousedown' && (Date.now() - lastTouchTime) < 500) {
+      return;
+    }
 
     if (manualSubTool === 'polygon') {
       handleCanvasClick(e);
@@ -342,7 +424,7 @@ document.addEventListener('DOMContentLoaded', () => {
       const scaleX = canvas.width / rect.width;
       const handleHitRadius = 32 * scaleX;
       const { x, y, w, h } = currentBox;
-      
+
       const handles = {
         nw: { x, y },
         n:  { x: x + w / 2, y },
@@ -375,7 +457,23 @@ document.addEventListener('DOMContentLoaded', () => {
 
   // Handle pointer move / drag across canvas workspace
   function handleMove(e) {
-    if (currentMainMode !== 'manual' || !isDrawing || !currentImage) return;
+    if (currentMainMode !== 'manual' || !currentImage) return;
+
+    // Live edge preview tracking in polygon mode (works on desktop hover & mobile touchmove)
+    if (manualSubTool === 'polygon') {
+      if (currentBox || polygonPoints.length === 0) return;
+      if (e.type === 'touchmove') {
+        if (e.target !== canvas) return;
+        e.preventDefault();
+      } else if (e.type === 'mousemove' && (Date.now() - lastTouchTime) < 500) {
+        return;
+      }
+      pointerPos = getCanvasCoordinates(e);
+      redrawCanvas();
+      return;
+    }
+
+    if (!isDrawing) return;
     e.preventDefault();
     const pos = getCanvasCoordinates(e);
     const currX = pos.x;
@@ -427,7 +525,25 @@ document.addEventListener('DOMContentLoaded', () => {
 
   // Handle pointer up / touch end to finish drawing or freehand lasso strokes
   function handleEnd(e) {
-    if (currentMainMode !== 'manual' || !isDrawing || !currentImage) return;
+    if (currentMainMode !== 'manual' || !currentImage) return;
+
+    if (manualSubTool === 'polygon') {
+      if (e.type === 'touchend') {
+        // Clear mobile touch preview line on finger lift unless already closed
+        if (pointerPos && polygonPoints.length >= 3 && !currentBox) {
+          const first = polygonPoints[0];
+          if (Math.hypot(pointerPos.x - first.x, pointerPos.y - first.y) <= getPolygonSnapRadius()) {
+            finishPolygon();
+            return;
+          }
+        }
+        pointerPos = null;
+        redrawCanvas();
+      }
+      return;
+    }
+
+    if (!isDrawing) return;
     isDrawing = false;
     activeHandle = null;
 
@@ -471,15 +587,35 @@ document.addEventListener('DOMContentLoaded', () => {
     }
   }
 
-  // Bind mouse and touch event listeners to the canvas
+  // Bind mouse, touch, and keyboard event listeners to the canvas
   if (canvas) {
     canvas.addEventListener('mousedown', handleStart);
     canvas.addEventListener('touchstart', handleStart, { passive: false });
+    canvas.addEventListener('mouseleave', () => {
+      if (currentMainMode === 'manual' && manualSubTool === 'polygon' && pointerPos) {
+        pointerPos = null;
+        redrawCanvas();
+      }
+    });
+    canvas.addEventListener('dblclick', () => {
+      if (currentMainMode === 'manual' && manualSubTool === 'polygon' && !currentBox && polygonPoints.length >= 3) {
+        finishPolygon();
+      }
+    });
   }
   window.addEventListener('mousemove', handleMove);
   window.addEventListener('mouseup', handleEnd);
   window.addEventListener('touchmove', handleMove, { passive: false });
   window.addEventListener('touchend', handleEnd);
+  window.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter' && currentMainMode === 'manual' && manualSubTool === 'polygon' && !currentBox && polygonPoints.length >= 3) {
+      const activeTag = document.activeElement ? document.activeElement.tagName : '';
+      if (activeTag !== 'INPUT' && activeTag !== 'TEXTAREA') {
+        e.preventDefault();
+        finishPolygon();
+      }
+    }
+  });
 
   // Cancel crop selection
   if (btnCancelCrop) {
@@ -487,18 +623,29 @@ document.addEventListener('DOMContentLoaded', () => {
       currentBox = null;
       polygonPoints = [];
       freehandStrokes = [];
+      pointerPos = null;
+      updateClosePolygonButton();
       if (cropConfirmCard) cropConfirmCard.classList.add('hidden');
       redrawCanvas();
     });
   }
 
-  // Confirm crop selection and add cropped sprite to extracted gallery
+  // Confirm crop selection, run Alpha Bounding-Box trim, and add cropped sprite to gallery
   if (btnConfirmCrop) {
     btnConfirmCrop.addEventListener('click', () => {
-      if (!currentBox || currentBox.w < 2 || currentBox.h < 2) return;
-      const { x, y, w, h } = currentBox;
+      if (!currentBox || currentBox.w < 2 || currentBox.h < 2 || !currentImage) return;
+
+      // Normalize to integer pixel bounds within the source image
+      const cropX = Math.max(0, Math.floor(currentBox.x));
+      const cropY = Math.max(0, Math.floor(currentBox.y));
+      const cropW = Math.min(currentImage.naturalWidth - cropX, Math.ceil(currentBox.x + currentBox.w) - cropX);
+      const cropH = Math.min(currentImage.naturalHeight - cropY, Math.ceil(currentBox.y + currentBox.h) - cropY);
+
+      if (cropW < 1 || cropH < 1) return;
+
       const sc = document.createElement('canvas');
-      sc.width = w; sc.height = h;
+      sc.width = cropW;
+      sc.height = cropH;
       const sCtx = sc.getContext('2d', { willReadFrequently: true });
       sCtx.imageSmoothingEnabled = false;
 
@@ -506,28 +653,68 @@ document.addEventListener('DOMContentLoaded', () => {
         sCtx.save();
         sCtx.beginPath();
         polygonPoints.forEach((pt, idx) => {
-          if (idx === 0) sCtx.moveTo(pt.x - x, pt.y - y);
-          else sCtx.lineTo(pt.x - x, pt.y - y);
+          if (idx === 0) sCtx.moveTo(pt.x - cropX, pt.y - cropY);
+          else sCtx.lineTo(pt.x - cropX, pt.y - cropY);
         });
         sCtx.closePath();
         sCtx.clip();
-        sCtx.drawImage(currentImage, x, y, w, h, 0, 0, w, h);
+        sCtx.drawImage(currentImage, cropX, cropY, cropW, cropH, 0, 0, cropW, cropH);
         sCtx.restore();
       } else if (manualSubTool === 'freehand' && freehandStrokes.length > 0) {
         sCtx.save();
         sCtx.beginPath();
         const stroke = freehandStrokes[freehandStrokes.length - 1];
         stroke.forEach((pt, idx) => {
-          if (idx === 0) sCtx.moveTo(pt.x - x, pt.y - y);
-          else sCtx.lineTo(pt.x - x, pt.y - y);
+          if (idx === 0) sCtx.moveTo(pt.x - cropX, pt.y - cropY);
+          else sCtx.lineTo(pt.x - cropX, pt.y - cropY);
         });
         sCtx.closePath();
         sCtx.clip();
-        sCtx.drawImage(currentImage, x, y, w, h, 0, 0, w, h);
+        sCtx.drawImage(currentImage, cropX, cropY, cropW, cropH, 0, 0, cropW, cropH);
         sCtx.restore();
       } else {
-        sCtx.drawImage(currentImage, x, y, w, h, 0, 0, w, h);
+        sCtx.drawImage(currentImage, cropX, cropY, cropW, cropH, 0, 0, cropW, cropH);
       }
+
+      // Pixel-level Alpha Bounding-Box scan to trim away surrounding transparent space
+      const imgData = sCtx.getImageData(0, 0, cropW, cropH);
+      const data32 = new Uint32Array(imgData.data.buffer);
+      let minX = cropW, minY = cropH, maxX = -1, maxY = -1;
+
+      for (let py = 0; py < cropH; py++) {
+        const rowOffset = py * cropW;
+        for (let px = 0; px < cropW; px++) {
+          const pixel = data32[rowOffset + px];
+          if ((pixel >>> 24) > 5) {
+            if (px < minX) minX = px;
+            if (px > maxX) maxX = px;
+            if (py < minY) minY = py;
+            if (py > maxY) maxY = py;
+          }
+        }
+      }
+
+      // Guard against 100% empty/transparent selections
+      if (maxX < minX || maxY < minY) {
+        alert('Selected area is completely transparent');
+        currentBox = null;
+        polygonPoints = [];
+        freehandStrokes = [];
+        pointerPos = null;
+        updateClosePolygonButton();
+        if (cropConfirmCard) cropConfirmCard.classList.add('hidden');
+        redrawCanvas();
+        return;
+      }
+
+      const trimmedW = maxX - minX + 1;
+      const trimmedH = maxY - minY + 1;
+      const trimmedCanvas = document.createElement('canvas');
+      trimmedCanvas.width = trimmedW;
+      trimmedCanvas.height = trimmedH;
+      const trimmedCtx = trimmedCanvas.getContext('2d', { willReadFrequently: true });
+      trimmedCtx.imageSmoothingEnabled = false;
+      trimmedCtx.drawImage(sc, minX, minY, trimmedW, trimmedH, 0, 0, trimmedW, trimmedH);
 
       const currentPrefix = projectPrefixInput ? projectPrefixInput.value.trim().replace(/[^a-zA-Z0-9_-]/g, '_') || 'sprite' : 'sprite';
       const newIdx = manualSprites.length + 1;
@@ -535,11 +722,11 @@ document.addEventListener('DOMContentLoaded', () => {
 
       manualSprites.push({
         id: newIdx,
-        x: Math.round(x),
-        y: Math.round(y),
-        w: Math.round(w),
-        h: Math.round(h),
-        canvas: sc,
+        x: cropX + minX,
+        y: cropY + minY,
+        w: trimmedW,
+        h: trimmedH,
+        canvas: trimmedCanvas,
         customName: `${currentPrefix}_${frameNum}`,
         customEdited: false
       });
@@ -547,6 +734,8 @@ document.addEventListener('DOMContentLoaded', () => {
       currentBox = null;
       polygonPoints = [];
       freehandStrokes = [];
+      pointerPos = null;
+      updateClosePolygonButton();
       if (cropConfirmCard) cropConfirmCard.classList.add('hidden');
       updateAllSpritesList();
       redrawCanvas();
@@ -569,6 +758,12 @@ document.addEventListener('DOMContentLoaded', () => {
       });
     } else {
       if (manualSubTool === 'polygon' && polygonPoints.length > 0) {
+        const rect = canvas.getBoundingClientRect();
+        const screenScale = rect.width ? (canvas.width / rect.width) : 1;
+        const snapRadius = getPolygonSnapRadius();
+        const isSnapping = !currentBox && pointerPos && polygonPoints.length >= 3 &&
+          Math.hypot(pointerPos.x - polygonPoints[0].x, pointerPos.y - polygonPoints[0].y) <= snapRadius;
+
         ctx.save();
         ctx.strokeStyle = '#2563EB';
         ctx.lineWidth = Math.max(2, Math.floor(canvas.width / 400));
@@ -578,16 +773,43 @@ document.addEventListener('DOMContentLoaded', () => {
           if (idx === 0) ctx.moveTo(pt.x, pt.y);
           else ctx.lineTo(pt.x, pt.y);
         });
+        if (currentBox) ctx.closePath();
         ctx.stroke();
         ctx.fill();
         ctx.restore();
 
-        polygonPoints.forEach((pt, idx) => {
+        // Draw dashed live edge preview from last placed vertex to current pointer (or snapped vertex[0])
+        if (!currentBox && pointerPos) {
+          const lastPt = polygonPoints[polygonPoints.length - 1];
+          const targetPt = isSnapping ? polygonPoints[0] : pointerPos;
+          ctx.save();
+          ctx.strokeStyle = isSnapping ? '#10B981' : '#2563EB';
+          ctx.lineWidth = Math.max(2, Math.floor(canvas.width / 400));
+          ctx.setLineDash([6 * screenScale, 4 * screenScale]);
           ctx.beginPath();
-          ctx.arc(pt.x, pt.y, idx === 0 ? 7 : 5, 0, 2 * Math.PI);
+          ctx.moveTo(lastPt.x, lastPt.y);
+          ctx.lineTo(targetPt.x, targetPt.y);
+          ctx.stroke();
+          ctx.restore();
+        }
+
+        // Draw vertices; enlarge & highlight starting green vertex when snapping
+        polygonPoints.forEach((pt, idx) => {
+          if (idx === 0 && isSnapping) {
+            ctx.save();
+            ctx.beginPath();
+            ctx.arc(pt.x, pt.y, 16 * screenScale, 0, 2 * Math.PI);
+            ctx.fillStyle = 'rgba(16, 185, 129, 0.28)';
+            ctx.fill();
+            ctx.restore();
+          }
+
+          const baseRadius = idx === 0 ? (isSnapping ? 10 * screenScale : 7 * screenScale) : 5 * screenScale;
+          ctx.beginPath();
+          ctx.arc(pt.x, pt.y, Math.max(idx === 0 ? 7 : 5, baseRadius), 0, 2 * Math.PI);
           ctx.fillStyle = idx === 0 ? '#10B981' : '#2563EB';
           ctx.fill();
-          ctx.lineWidth = 2;
+          ctx.lineWidth = Math.max(2, 2 * screenScale);
           ctx.strokeStyle = '#FFFFFF';
           ctx.stroke();
         });
@@ -724,7 +946,8 @@ document.addEventListener('DOMContentLoaded', () => {
         if (manualToolbar) manualToolbar.classList.add('hidden');
         if (slicingParametersCard) slicingParametersCard.classList.remove('hidden');
         if (cropConfirmCard) cropConfirmCard.classList.add('hidden');
-        
+        updateClosePolygonButton();
+
         if (uploadState) uploadState.classList.add('hidden');
         if (workspaceState) workspaceState.classList.remove('hidden');
         if (headerModeSwitchers) {
@@ -753,7 +976,7 @@ document.addEventListener('DOMContentLoaded', () => {
     if (!currentImage || currentMainMode !== 'auto' || !canvas || !ctx) return;
     const w = currentImage.naturalWidth, h = currentImage.naturalHeight;
     canvas.width = w; canvas.height = h;
-    
+
     ctx.imageSmoothingEnabled = false;
     ctx.clearRect(0, 0, w, h);
     ctx.drawImage(currentImage, 0, 0);
@@ -956,7 +1179,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
       const thumb = document.createElement('div');
       thumb.className = 'w-full h-20 bg-checkerboard-light dark:bg-checkerboard-dark rounded-xl border border-slate-200/60 dark:border-slate-700 flex items-center justify-center p-1.5 mb-2.5 overflow-hidden shadow-inner relative';
-      
+
       s.canvas.toBlob(blob => {
         if (!blob) return;
         const previewUrl = URL.createObjectURL(blob);
@@ -1157,6 +1380,9 @@ document.addEventListener('DOMContentLoaded', () => {
       manualSprites = [];
       polygonPoints = [];
       freehandStrokes = [];
+      pointerPos = null;
+      currentBox = null;
+      updateClosePolygonButton();
       stopAnimation();
       if (workspaceState) workspaceState.classList.add('hidden');
       if (uploadState) uploadState.classList.remove('hidden');
