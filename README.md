@@ -2,7 +2,7 @@
 
 > Free, open-source browser-based sprite sheet cutter, transparent PNG slicer, polygon lasso cropper, and 2D animation previewer built with Vanilla JS. 100% private with zero server uploads!
 
-🔗 **Live Website:** [pixelslicepro.vercel.app](https://pixelslicepro.vercel.app)
+🔗 **Live Website:** [pixelslice-pro.pages.dev](pixelslice-pro.pages.dev)
 
 ---
 
